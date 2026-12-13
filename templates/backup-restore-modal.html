@@ -1,0 +1,80 @@
+<div class="modal fade" id="backupRestoreModal" tabindex="-1" aria-labelledby="backupRestoreModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h1 class="modal-title fs-5">
+          <i class="fas fa-shield-halved me-2"></i><span class="ds-i18n" id="backupRestoreModalLabel">Backup &amp; File Restore</span>
+        </h1>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <!-- Seção 1: Backup em arquivo JSON -->
+        <div id="backupModalBackupSection" class="card mb-3">
+          <div class="card-header d-flex justify-content-between align-items-center">
+            <span><i class="fas fa-download me-2"></i><span class="ds-i18n">Export Calibration Backup (.json)</span></span>
+            <span class="badge bg-secondary" id="backupModalOriginalBadge"></span>
+          </div>
+          <div class="card-body">
+            <p class="small text-muted mb-2 ds-i18n">Save a copy of your controller's original calibration or current in-memory state as a .json file on your computer.</p>
+            <div class="small text-muted mb-3" id="backupModalOriginalMeta"></div>
+            <div class="d-flex flex-wrap gap-2">
+              <button type="button" class="btn btn-primary btn-sm" id="backupModalDownloadOriginalBtn">
+                <i class="fas fa-download me-1"></i><span class="ds-i18n">Download original backup (.json)</span>
+              </button>
+              <button type="button" class="btn btn-outline-primary btn-sm" id="backupModalDownloadCurrentBtn">
+                <i class="fas fa-file-export me-1"></i><span class="ds-i18n">Download current state (.json)</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Seção 2: Restauração por arquivo JSON por conta e risco -->
+        <div id="backupModalRestoreSection" class="card">
+          <div class="card-header">
+            <i class="fas fa-file-import me-2"></i><span class="ds-i18n">Restore from Backup File (.json)</span>
+          </div>
+          <div class="card-body">
+            <div class="alert alert-warning border-warning mb-3" role="alert">
+              <div class="fw-bold mb-1">
+                <i class="fas fa-triangle-exclamation me-1"></i><span class="ds-i18n">Use at your own risk</span>
+              </div>
+              <div class="small ds-i18n">Importing a modified, corrupted, or mismatched backup file may leave your analog sticks miscalibrated. Restored values are loaded into controller memory first so you can test them safely before clicking "Save changes permanently".</div>
+            </div>
+
+            <div class="form-check mb-3">
+              <input class="form-check-input" type="checkbox" id="restoreRiskAckCheckbox">
+              <label class="form-check-label small ds-i18n" for="restoreRiskAckCheckbox">I understand the risks and want to restore calibration data from a file at my own risk.</label>
+            </div>
+
+            <div class="d-flex flex-wrap align-items-center gap-2">
+              <button type="button" class="btn btn-outline-warning btn-sm" id="backupModalSelectFileBtn" disabled>
+                <i class="fas fa-folder-open me-1"></i><span class="ds-i18n">Select backup file (.json)</span>
+              </button>
+              <input type="file" id="backupModalFileInput" accept=".json,application/json" class="d-none">
+            </div>
+
+            <div id="backupModalFileError" class="alert alert-danger small d-none mt-3 mb-0" role="alert"></div>
+
+            <div id="backupModalFilePreview" class="card mt-3 d-none">
+              <div class="card-header d-flex justify-content-between align-items-center py-2">
+                <span class="small fw-semibold text-truncate" id="backupModalPreviewFilename"></span>
+                <span class="badge bg-success ds-i18n">Checksum OK</span>
+              </div>
+              <div class="card-body py-2 px-3">
+                <div id="backupModalSerialWarning" class="alert alert-warning small py-1 px-2 mb-2 d-none" role="alert"></div>
+                <dl class="row small mb-2" id="backupModalPreviewMeta"></dl>
+                <div class="small font-monospace" id="backupModalPreviewValues"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary ds-i18n" data-bs-dismiss="modal">Close</button>
+        <button type="button" class="btn btn-warning" id="backupModalApplyBtn" disabled>
+          <i class="fas fa-upload me-1"></i><span class="ds-i18n">Apply to controller memory</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>

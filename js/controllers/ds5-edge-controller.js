@@ -260,23 +260,35 @@ class DS5EdgeController extends DS5Controller {
     }
   }
 
+  /**
+   * Lê os 12 registradores de finetune na memória RAM dos módulos Edge pelo canal serializado 0x80/0x81.
+   * @returns {Promise<number[]|null>} Vetor com 12 valores uint16 (12-bit) ou null se inválido
+   */
   async getInMemoryModuleData() {
-    // DualSense Edge
-    await this.sendFeatureReport(0x80, [12, 4]);
-    await sleep(100);
-    const data = await this.receiveFeatureReport(0x81);
-    const cmd = data.getUint8(0, true);
-    const [p1, p2, p3] = [1, 2, 3].map(i => data.getUint8(i, true));
+    return this.withTestChannel(async () => {
+      // DualSense Edge
+      await this.sendFeatureReport(0x80, [12, 4]);
+      await sleep(100);
+      const data = await this.receiveFeatureReport(0x81);
+      const cmd = data.getUint8(0, true);
+      const [p1, p2, p3] = [1, 2, 3].map(i => data.getUint8(i, true));
 
-    if(cmd != 129 || p1 != 12 || (p2 != 2 && p2 != 4) || p3 != 2)
-      return null;
+      if(cmd != 129 || p1 != 12 || (p2 != 2 && p2 != 4) || p3 != 2)
+        return null;
 
-    return Array.from({ length: 12 }, (_, i) => data.getUint16(4 + i * 2, true));
+      return Array.from({ length: 12 }, (_, i) => data.getUint16(4 + i * 2, true));
+    });
   }
 
+  /**
+   * Escreve os 12 registradores de finetune na memória RAM do DualSense Edge pelo canal serializado 0x80.
+   * @param {number[]} data - Vetor com 12 valores inteiros (0..4095)
+   */
   async writeFinetuneData(data) {
-    const pkg = data.reduce((acc, val) => acc.concat([val & 0xff, val >> 8]), [12, 1]);
-    await this.sendFeatureReport(0x80, pkg)
+    return this.withTestChannel(async () => {
+      const pkg = data.reduce((acc, val) => acc.concat([val & 0xff, val >> 8]), [12, 1]);
+      await this.sendFeatureReport(0x80, pkg);
+    });
   }
 
   getNumberOfSticks() {

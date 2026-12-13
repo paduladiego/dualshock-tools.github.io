@@ -16,6 +16,11 @@ class ControllerManager {
     this.has_changes_to_write = null; 
     this.inputHandler = null; // Callback function for input processing
 
+    // Ponto de restauração inicial capturado na sessão atual e metadados do controle
+    this.sessionRestorePoint = null;
+    this.sessionFlashedOnce = false;
+    this.controllerMetadata = null;
+
     // Button and stick states for UI updates
     this.button_states = {
       // e.g. 'square': false, 'cross': false, ...
@@ -99,6 +104,13 @@ class ControllerManager {
       .prop('disabled', !this.has_changes_to_write)
       .toggleClass('btn-success', this.has_changes_to_write)
       .toggleClass('btn-outline-secondary', !this.has_changes_to_write);
+
+    const canRestoreSession = this.hasSessionRestorePoint() && (Boolean(this.has_changes_to_write) || this.sessionFlashedOnce);
+    const restoreSessionBtn = $("#restore-session-btn");
+    restoreSessionBtn
+      .prop('disabled', !canRestoreSession)
+      .toggleClass('btn-outline-warning', canRestoreSession)
+      .toggleClass('btn-outline-secondary', !canRestoreSession);
   }
 
   /**
@@ -219,6 +231,83 @@ class ControllerManager {
   }
 
   /**
+   * Armazena metadados de identificação do controle conectado na sessão.
+   * @param {Object|null} metadata - Dados como serialNumber, model, boardModel, fwVersion e maxValue
+   */
+  setControllerMetadata(metadata) {
+    this.controllerMetadata = metadata ? { ...metadata } : null;
+  }
+
+  /**
+   * Retorna os metadados do controle conectado na sessão.
+   * @returns {Object|null} Cópia dos metadados ou null
+   */
+  getControllerMetadata() {
+    return this.controllerMetadata ? { ...this.controllerMetadata } : null;
+  }
+
+  /**
+   * Captura o ponto de restauração inicial da sessão com os 12 parâmetros lidos ao conectar.
+   * @param {number[]} data - Vetor com os 12 valores de calibração
+   */
+  setSessionRestorePoint(data) {
+    if (!Array.isArray(data) || data.length !== 12) {
+      return;
+    }
+    this.sessionRestorePoint = {
+      data: [...data],
+      timestamp: Date.now(),
+    };
+    this._updateUI();
+  }
+
+  /**
+   * Retorna cópia do ponto de restauração inicial da sessão.
+   * @returns {{ data: number[], timestamp: number }|null} Ponto de restauração ou null
+   */
+  getSessionRestorePoint() {
+    if (!this.sessionRestorePoint) {
+      return null;
+    }
+    return {
+      data: [...this.sessionRestorePoint.data],
+      timestamp: this.sessionRestorePoint.timestamp,
+    };
+  }
+
+  /**
+   * Indica se há um ponto de restauração válido disponível na sessão.
+   * @returns {boolean} Verdadeiro se houver 12 valores capturados
+   */
+  hasSessionRestorePoint() {
+    return Array.isArray(this.sessionRestorePoint?.data) && this.sessionRestorePoint.data.length === 12;
+  }
+
+  /**
+   * Reaplica o ponto de restauração inicial na memória RAM do controle sem precisar reiniciar.
+   * @returns {Promise<{ success: boolean, requiresFlash: boolean }>} Resultado indicando se precisa gravar na NVS
+   */
+  async restoreSessionPoint() {
+    if (!this.currentController) {
+      throw new Error('Controller not connected');
+    }
+    if (!this.hasSessionRestorePoint()) {
+      throw new Error('No session restore point available');
+    }
+
+    await this.writeFinetuneData(this.sessionRestorePoint.data);
+
+    // Se já houve gravação permanente na NVS nesta sessão, o usuário precisa salvar de novo para reverter a NVS
+    if (this.sessionFlashedOnce) {
+      this.setHasChangesToWrite(true);
+      return { success: true, requiresFlash: true };
+    }
+
+    this.setHasChangesToWrite(false);
+    return { success: true, requiresFlash: false };
+  }
+
+  /**
   * Disconnect the current controller
   */
   async disconnect() {
@@ -226,6 +315,9 @@ class ControllerManager {
       await this.currentController.close();
       this.currentController = null;
     }
+    this.sessionRestorePoint = null;
+    this.sessionFlashedOnce = false;
+    this.controllerMetadata = null;
   }
 
   /**
@@ -247,8 +339,12 @@ class ControllerManager {
   * Flash/save changes to the controller
   */
   async flash(progressCallback = null) {
-    await this._clearControllerState();
-    return this.currentController.flash(progressCallback);
+    const result = await this.currentController.flash(progressCallback);
+    if (result?.success) {
+      this.sessionFlashedOnce = true;
+      await this._clearControllerState();
+    }
+    return result;
   }
 
   /**

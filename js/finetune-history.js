@@ -1,6 +1,11 @@
 'use strict';
 
 import { Storage } from './storage.js';
+import {
+  BACKUP_SCHEMA_VERSION,
+  computeBackupChecksum,
+  isValidFinetuneArray,
+} from './calibration-backup.js';
 
 const MAX_HISTORY_ENTRIES_PER_CONTROLLER = 10;
 
@@ -130,6 +135,102 @@ export class FinetuneHistory {
   static getDataById(id, controllerSerialNumber) {
     const entry = this.getById(id, controllerSerialNumber);
     return entry ? entry.data : null;
+  }
+
+  /**
+   * Obtém o backup original fixado (protegido contra rotação) para um controle.
+   * @param {string} controllerSerialNumber - Número de série do controle
+   * @returns {Object|null} Registro do backup original ou null se não existir
+   */
+  static getOriginalBackup(controllerSerialNumber) {
+    if (!controllerSerialNumber || typeof controllerSerialNumber !== 'string') {
+      return null;
+    }
+
+    try {
+      return Storage.originalBackups.get(controllerSerialNumber);
+    } catch (e) {
+      console.error('Failed to read original backup:', e);
+      return null;
+    }
+  }
+
+  /**
+   * Garante o registro do backup original fixado na primeira conexão do controle.
+   * Nunca sobrescreve um backup original já existente para preservar o estado inicial.
+   * @param {number[]} finetuneData - Vetor com os 12 valores de calibração
+   * @param {string} controllerSerialNumber - Número de série do controle
+   * @param {Object} metadata - Metadados opcionais (model, boardModel, fwVersion, maxValue)
+   * @returns {{ backup: Object, created: boolean }} Registro original e flag indicando se foi criado agora
+   */
+  static ensureOriginalBackup(finetuneData, controllerSerialNumber, metadata = {}) {
+    if (!controllerSerialNumber || typeof controllerSerialNumber !== 'string') {
+      throw new Error('Controller serial number is required');
+    }
+
+    const maxValue = Number.isInteger(metadata.maxValue) ? metadata.maxValue : 65535;
+    if (!isValidFinetuneArray(finetuneData, maxValue)) {
+      throw new Error(`Finetune data must be an array of 12 integers within 0..${maxValue}`);
+    }
+
+    const existing = this.getOriginalBackup(controllerSerialNumber);
+    if (existing && isValidFinetuneArray(existing.data, existing.maxValue || maxValue)) {
+      return { backup: existing, created: false };
+    }
+
+    const model = metadata.model || 'DS5';
+    const values = [...finetuneData];
+    const backup = {
+      schemaVersion: BACKUP_SCHEMA_VERSION,
+      serialNumber: controllerSerialNumber,
+      model,
+      color: metadata.color || null,
+      boardModel: metadata.boardModel || null,
+      fwVersion: metadata.fwVersion || null,
+      maxValue,
+      timestamp: Date.now(),
+      data: values,
+      checksum: computeBackupChecksum({
+        schemaVersion: BACKUP_SCHEMA_VERSION,
+        model,
+        maxValue,
+        values,
+      }),
+      downloaded: false,
+      downloadedAt: null,
+    };
+
+    Storage.originalBackups.set(controllerSerialNumber, backup);
+    return { backup, created: true };
+  }
+
+  /**
+   * Marca o backup original fixado como baixado pelo usuário em arquivo JSON.
+   * @param {string} controllerSerialNumber - Número de série do controle
+   * @returns {Object|null} Backup atualizado ou null se não encontrado
+   */
+  static markOriginalDownloaded(controllerSerialNumber) {
+    const existing = this.getOriginalBackup(controllerSerialNumber);
+    if (!existing) {
+      return null;
+    }
+
+    const updated = {
+      ...existing,
+      downloaded: true,
+      downloadedAt: Date.now(),
+    };
+    Storage.originalBackups.set(controllerSerialNumber, updated);
+    return updated;
+  }
+
+  /**
+   * Verifica se o usuário já baixou o arquivo JSON do backup original deste controle.
+   * @param {string} controllerSerialNumber - Número de série do controle
+   * @returns {boolean} Verdadeiro se já houve download confirmado
+   */
+  static isOriginalDownloaded(controllerSerialNumber) {
+    return Boolean(this.getOriginalBackup(controllerSerialNumber)?.downloaded);
   }
 
   // ==================== PRIVATE METHODS ====================

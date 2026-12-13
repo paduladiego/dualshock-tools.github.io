@@ -16,9 +16,11 @@ import {
   quicktest_handle_controller_input
 } from './modals/quick-test-modal.js';
 import { show_calibration_history_modal } from './modals/calibration-history-modal.js';
+import { show_backup_restore_modal } from './modals/backup-restore-modal.js';
 import { load_stats, hide_stats } from './stats-tab.js';
 import { init_live_info, start_live_info, stop_live_info } from './live-info.js';
 import { FinetuneHistory } from './finetune-history.js';
+import { createBackupPayload, buildBackupFilename, downloadBackupJson } from './calibration-backup.js';
 import * as theme from './theme.js'
 
 // Application State - manages app-wide state and UI
@@ -126,6 +128,30 @@ function gboot() {
 
     $('#edgeModalDontShowAgain').on('change', function() {
       Storage.edgeModalDontShowAgain.set(this.checked);
+    });
+
+    // Listeners do banner de backup original e botão de restauração de sessão
+    document.getElementById('btn-download-original-backup')?.addEventListener('click', () => {
+      handleDownloadOriginalBackup().catch(error => errorAlert(error?.message || String(error)));
+    });
+    document.getElementById('btn-dismiss-backup-banner')?.addEventListener('click', () => {
+      hideBackupReminderBanner();
+    });
+    document.getElementById('restore-session-btn')?.addEventListener('click', () => {
+      handleRestoreSessionPoint().catch(error => errorAlert(error?.message || String(error)));
+    });
+    document.getElementById('btn-open-backup-modal')?.addEventListener('click', () => {
+      openBackupRestoreModal('backup').catch(error => errorAlert(error?.message || String(error)));
+    });
+    document.getElementById('btn-open-restore-file-modal')?.addEventListener('click', () => {
+      openBackupRestoreModal('restore').catch(error => errorAlert(error?.message || String(error)));
+    });
+    // Delegação global para botões de cópia (permite valores com espaços e evita onclick inline)
+    document.addEventListener('click', (event) => {
+      const copyBtn = event.target?.closest?.('.ds-copy-btn[data-copy]');
+      if (copyBtn) {
+        copyValueToClipboard(copyBtn.dataset.copy);
+      }
     });
 
     // Keep content clear of the fixed-bottom footer (which can wrap to multiple rows on narrow widths)
@@ -253,6 +279,10 @@ async function continue_connection({data, device}) {
       $("#quick-center-calib").toggle(!!showQuickCalib);
       $("#quick-center-calib-group").toggle(!!showQuickCalib);
       $("#restore-calibration-btn").toggle(!!showCalibrationHistory);
+      $("#backup-file-actions")
+        .toggleClass("d-none", !showCalibrationHistory)
+        .toggleClass("d-flex", !!showCalibrationHistory);
+      $("#restore-session-btn").toggle(!!showCalibrationHistory);
     }
 
     let controllerInstance = null;
@@ -340,16 +370,28 @@ async function continue_connection({data, device}) {
       serialNumber: serialNumber,
     };
 
-    // Extract info from infoItems
+    // Extrai metadados de hardware/firmware para identificação e backup
+    let fwVersion = null;
     if (info.infoItems && Array.isArray(info.infoItems)) {
       for (const item of info.infoItems) {
         if (item.key === l("Board Model")) {
           lastConnectedInfo.boardModel = item.value;
         } else if (item.key === l("Color")) {
           lastConnectedInfo.color = item.value;
+        } else if (item.key === l("FW Version")) {
+          fwVersion = item.value;
         }
       }
     }
+
+    controller.setControllerMetadata({
+      serialNumber,
+      model,
+      color: lastConnectedInfo.color || null,
+      boardModel: lastConnectedInfo.boardModel || null,
+      fwVersion,
+      maxValue: controllerInstance.finetuneMaxValue || null,
+    });
 
     Storage.lastConnectedController.set(lastConnectedInfo);
     updateLastConnectedInfo();
@@ -412,17 +454,27 @@ async function continue_connection({data, device}) {
       }</p>`, true);
     }
 
-    // Save finetune parameters for DS5 and Edge controllers. Best-effort:
-    // a failure here must not abort the connection (issue #222).
-    if ((model === "DS5" || model === "DS5_Edge") && !isClone && !controller.has_changes_to_write) {
+    // Captura ponto de restauração da sessão e backup original fixado para DS5 e Edge (issue #222: best-effort)
+    const hasValidSerial = Boolean(serialNumber && serialNumber !== l("error"));
+    if ((model === "DS5" || model === "DS5_Edge") && !isClone) {
       try {
         const finetuneData = await controllerInstance.getInMemoryModuleData();
         if (finetuneData) {
-          FinetuneHistory.save(finetuneData, serialNumber);
+          controller.setSessionRestorePoint(finetuneData);
+
+          if (!controller.has_changes_to_write && hasValidSerial) {
+            const metadata = controller.getControllerMetadata();
+            FinetuneHistory.ensureOriginalBackup(finetuneData, serialNumber, metadata || {});
+            FinetuneHistory.save(finetuneData, serialNumber);
+          }
+
+          updateBackupReminderBanner(hasValidSerial ? serialNumber : null);
         }
       } catch (e) {
-        console.warn('Could not save finetune history:', e);
+        console.warn('Could not save finetune history or backup:', e);
       }
+    } else {
+      hideBackupReminderBanner();
     }
 
     // Shows the Stats tab if the controller provides usage statistics
@@ -454,6 +506,9 @@ async function disconnect() {
   await controller.disconnect();
   controller = null; // Tear everything down
   close_all_modals();
+  hideBackupReminderBanner();
+  $("#backup-file-actions").addClass("d-none").removeClass("d-flex");
+  $("#restore-session-btn").hide().prop("disabled", true);
   $("#offlinebar").show();
   $("#onlinebar").hide();
   $("#mainmenu").hide();
@@ -1240,6 +1295,147 @@ async function flash_all_changes() {
   }
 }
 
+/**
+ * Oculta o banner de recomendação de backup original.
+ */
+function hideBackupReminderBanner() {
+  $("#backup-reminder-banner").addClass("d-none").removeClass("d-flex");
+}
+
+/**
+ * Exibe ou oculta o banner de backup original conforme o histórico do serial conectado.
+ * @param {string|null} serialNumber - Número de série do controle
+ */
+function updateBackupReminderBanner(serialNumber) {
+  if (!serialNumber) {
+    hideBackupReminderBanner();
+    return;
+  }
+
+  const originalBackup = FinetuneHistory.getOriginalBackup(serialNumber);
+  const shouldRemind = Boolean(originalBackup && !originalBackup.downloaded);
+  $("#backup-reminder-banner")
+    .toggleClass("d-none", !shouldRemind)
+    .toggleClass("d-flex", shouldRemind);
+}
+
+/**
+ * Baixa o arquivo JSON com o backup original fixado (ou do estado inicial capturado) do controle conectado.
+ */
+async function handleDownloadOriginalBackup() {
+  if (!controller?.isConnected()) return;
+
+  const metadata = controller.getControllerMetadata() || {};
+  const rawSerial = metadata.serialNumber || await controller.currentController.getSerialNumber();
+  const serialNumber = rawSerial && rawSerial !== l("error") ? rawSerial : null;
+  const model = metadata.model || controller.getModel();
+  const maxValue = metadata.maxValue || controller.getFinetuneMaxValue() || 65535;
+
+  let originalBackup = serialNumber ? FinetuneHistory.getOriginalBackup(serialNumber) : null;
+  let values = originalBackup?.data;
+  let capturedAt = originalBackup?.timestamp || Date.now();
+
+  if (!Array.isArray(values) || values.length !== 12) {
+    const sessionPoint = controller.getSessionRestorePoint();
+    values = sessionPoint?.data || await controller.getInMemoryModuleData();
+    capturedAt = sessionPoint?.timestamp || Date.now();
+  }
+
+  if (!Array.isArray(values) || values.length !== 12) {
+    throw new Error(l("Could not read calibration data from controller."));
+  }
+
+  const color = originalBackup?.color || metadata.color || null;
+
+  const payload = createBackupPayload({
+    values,
+    serialNumber,
+    model,
+    maxValue,
+    color,
+    boardModel: originalBackup?.boardModel ?? metadata.boardModel ?? null,
+    fwVersion: originalBackup?.fwVersion ?? metadata.fwVersion ?? null,
+    capturedAt,
+    kind: 'original',
+  });
+
+  const filename = buildBackupFilename({
+    model,
+    serialNumber,
+    color,
+    timestamp: capturedAt,
+    kind: 'original',
+  });
+
+  downloadBackupJson(payload, filename);
+
+  if (serialNumber) {
+    if (!originalBackup) {
+      FinetuneHistory.ensureOriginalBackup(values, serialNumber, { ...metadata, model, maxValue });
+    }
+    FinetuneHistory.markOriginalDownloaded(serialNumber);
+    updateBackupReminderBanner(serialNumber);
+  }
+
+  successAlert(l("Original calibration backup downloaded successfully."), 3_000);
+  la("original_backup_downloaded", { model });
+}
+
+/**
+ * Restaura o ponto inicial capturado na sessão atual sem precisar reiniciar o controle.
+ */
+async function handleRestoreSessionPoint() {
+  if (!controller?.isConnected() || !controller.hasSessionRestorePoint()) {
+    return;
+  }
+
+  const result = await controller.restoreSessionPoint();
+  resetStickDiagrams();
+
+  if (result.requiresFlash) {
+    infoAlert(l('Session initial state restored in controller memory! Click "Save changes permanently" to write it back to the controller.'), 7_000);
+  } else {
+    infoAlert(l('Session initial state restored in controller memory.'), 3_000);
+  }
+  la("session_restore_point_clicked");
+}
+
+/**
+ * Abre o modal dedicado de Backup e Restauração por Arquivo (.json).
+ * @param {'backup'|'restore'} initialFocus - Seção em destaque ao abrir
+ */
+async function openBackupRestoreModal(initialFocus = 'backup') {
+  if (!controller?.isConnected()) return;
+
+  const metadata = controller.getControllerMetadata() || {};
+  let serialNumber = metadata.serialNumber || null;
+  if (!serialNumber && controller?.currentController?.getSerialNumber) {
+    try {
+      const rawSerial = await controller.currentController.getSerialNumber();
+      serialNumber = rawSerial && rawSerial !== l("error") ? rawSerial : null;
+    } catch (error) {
+      console.warn('Could not read serial number for backup modal:', error);
+    }
+  }
+
+  la("backup_restore_modal_open", { initialFocus });
+  await show_backup_restore_modal(
+    controller,
+    {
+      initialFocus,
+      metadata: { ...metadata, serialNumber },
+      onBackupDownloaded: () => updateBackupReminderBanner(serialNumber),
+    },
+    (success, message) => {
+      if (success) {
+        resetStickDiagrams();
+      }
+      if (!message) return;
+      success ? infoAlert(message, 6_000) : errorAlert(message);
+    }
+  );
+}
+
 async function reboot_controller() {
   await controller.reset();
 }
@@ -1296,7 +1492,7 @@ function copyValueToClipboard(text) {
   navigator.clipboard.writeText(text).then(function() {
     infoAlert(l("The item has been copied to the clipboard."), 2000);
   }).catch(function(err) {
-    errorAlert(l("Cannot copy text to the clipboard:") + " " + str(err));
+    errorAlert(l("Cannot copy text to the clipboard:") + " " + String(err));
   });
 }
 
@@ -1463,24 +1659,39 @@ window.ds5_finetune = () => ds5_finetune(
 
 window.openCalibrationHistoryModal = async () => {
   let currentFinetuneData = null;
-  let controllerSerialNumber = null;
+  const metadata = controller?.getControllerMetadata?.() || {};
+  let controllerSerialNumber = metadata.serialNumber || null;
+
   try {
     if (controller && typeof controller.getInMemoryModuleData === 'function') {
-      currentFinetuneData = await controller.getInMemoryModuleData('finetune');
+      currentFinetuneData = await controller.getInMemoryModuleData();
     }
-    if (controller && typeof controller.getDeviceInfo === 'function') {
-      const info = await controller.getDeviceInfo();
-      const serialNumberItem = info?.infoItems?.find(item => item.key === l("Serial Number"));
-      controllerSerialNumber = serialNumberItem?.value;
+    if (!controllerSerialNumber && controller?.currentController?.getSerialNumber) {
+      const rawSerial = await controller.currentController.getSerialNumber();
+      controllerSerialNumber = rawSerial && rawSerial !== l("error") ? rawSerial : null;
     }
   } catch (error) {
     console.warn('Could not retrieve current finetune data or serial number:', error);
   }
+
   la("calibration_history_modal_open");
-  await show_calibration_history_modal(controller, currentFinetuneData, controllerSerialNumber, (success, message) => {
-    if(!message) return;
-    success ? infoAlert(message) : errorAlert(message);
-  });
+  await show_calibration_history_modal(
+    controller,
+    currentFinetuneData,
+    controllerSerialNumber,
+    (success, message) => {
+      if (success) {
+        resetStickDiagrams();
+      }
+      if (!message) return;
+      success ? infoAlert(message, 6_000) : errorAlert(message);
+    },
+    {
+      metadata,
+      sessionRestorePoint: controller?.getSessionRestorePoint?.() || null,
+      onBackupDownloaded: () => updateBackupReminderBanner(controllerSerialNumber),
+    }
+  );
 };
 
 window.flash_all_changes = flash_all_changes;

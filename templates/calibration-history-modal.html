@@ -6,13 +6,34 @@
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
       </div>
       <div class="modal-body">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-outline-primary btn-sm" id="exportCurrentBackupBtn">
+              <i class="fas fa-download me-1"></i><span class="ds-i18n">Export current (.json)</span>
+            </button>
+            <button type="button" class="btn btn-outline-success btn-sm" id="importBackupBtn">
+              <i class="fas fa-upload me-1"></i><span class="ds-i18n">Import backup (.json)</span>
+            </button>
+            <input type="file" id="importBackupFileInput" accept=".json,application/json" class="d-none">
+          </div>
+        </div>
+
+        <div class="alert alert-info small py-2 mb-3" role="alert">
+          <i class="fas fa-info-circle me-1"></i>
+          <span class="ds-i18n">Restoring or importing applies values to controller memory first so you can test the sticks. Click "Save changes permanently" afterward to write them to the controller.</span>
+        </div>
+
+        <div id="sessionRestoreContainer" class="mb-3 d-none"></div>
+        <div id="originalBackupContainer" class="mb-3 d-none"></div>
+
+        <h6 class="text-muted small text-uppercase mb-2 ds-i18n" id="recentHistoryTitle">Recent history</h6>
         <div id="historyListContainer">
           <p class="text-muted ds-i18n">No saved calibrations found.</p>
         </div>
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-secondary ds-i18n" data-bs-dismiss="modal">Close</button>
-        <button type="button" class="btn btn-danger ds-i18n" onclick="calibration_history_clear_all()" id="clearAllBtn" style="display: none;">Clear All</button>
+        <button type="button" class="btn btn-danger ds-i18n" id="clearAllBtn" style="display: none;">Clear All</button>
       </div>
     </div>
   </div>

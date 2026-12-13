@@ -153,6 +153,22 @@
 
       <div class="tab-content" id="mainTabsContent">
         <div class="tab-pane show active" id="controller-content" role="tabpanel" aria-labelledby="controller-tab">
+          <!-- Banner de recomendação de backup original antes de calibrar -->
+          <div id="backup-reminder-banner" class="alert alert-warning d-none align-items-center justify-content-between flex-wrap gap-2 mb-3" role="alert">
+            <div class="d-flex align-items-center gap-2">
+              <i class="fas fa-shield-halved fs-5"></i>
+              <div>
+                <strong class="ds-i18n">Backup recommended before calibrating</strong>
+                <div class="small ds-i18n">Download your controller's original calibration file (.json) now so you can restore it anytime, even after saving changes permanently.</div>
+              </div>
+            </div>
+            <div class="d-flex gap-2">
+              <button type="button" class="btn btn-warning btn-sm" id="btn-download-original-backup">
+                <i class="fas fa-download me-1"></i><span class="ds-i18n">Download original backup</span>
+              </button>
+              <button type="button" class="btn btn-outline-secondary btn-sm ds-i18n" id="btn-dismiss-backup-banner">Later</button>
+            </div>
+          </div>
           <!-- Main page content (controller info, calibration, joystick info) -->
           <div class="row">
             <div class="col-md-6 col-sm-12">
@@ -225,6 +241,17 @@
                 <hr>
                 <button id="savechanges" type="button" class="btn btn-success ds-btn ds-i18n" onclick="flash_all_changes()">Save changes permanently</button>
                 <button id="restore-calibration-btn" type="button" class="btn btn-secondary ds-btn ds-i18n" onclick="openCalibrationHistoryModal()">Restore calibration</button>
+                <div id="backup-file-actions" class="d-none gap-2">
+                  <button id="btn-open-backup-modal" type="button" class="btn btn-outline-primary flex-fill ds-btn">
+                    <i class="fas fa-download me-1"></i><span class="ds-i18n">Backup (.json)</span>
+                  </button>
+                  <button id="btn-open-restore-file-modal" type="button" class="btn btn-outline-warning flex-fill ds-btn">
+                    <i class="fas fa-file-import me-1"></i><span class="ds-i18n">Restore from file</span>
+                  </button>
+                </div>
+                <button id="restore-session-btn" type="button" class="btn btn-outline-secondary ds-btn" style="display: none;" disabled>
+                  <i class="fas fa-rotate-left me-1"></i><span class="ds-i18n">Restore session initial state</span>
+                </button>
                 <button type="button" class="btn btn-danger ds-btn ds-i18n" onclick="reboot_controller()" id="resetBtn">Reboot controller</button>
 
                 <div class="card" >

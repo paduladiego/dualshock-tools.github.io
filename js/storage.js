@@ -12,6 +12,7 @@ export const Storage = {
     FINETUNE_CENTER_STEP_SIZE: 'finetuneCenterStepSize',
     FINETUNE_CIRCULARITY_STEP_SIZE: 'finetuneCircularityStepSize',
     FINETUNE_HISTORY: 'finetuneHistory',
+    ORIGINAL_CALIBRATION_BACKUPS: 'originalCalibrationBackups',
     PREFERRED_THEME: 'preferredTheme',
   },
 
@@ -241,6 +242,33 @@ export const Storage = {
 
     clear() {
       Storage.removeItem(Storage.STORAGE_KEYS.FINETUNE_HISTORY);
+    },
+  },
+
+  originalBackups: {
+    getAll() {
+      return Storage.getObject(Storage.STORAGE_KEYS.ORIGINAL_CALIBRATION_BACKUPS) || {};
+    },
+
+    setAll(backups) {
+      Storage.setObject(Storage.STORAGE_KEYS.ORIGINAL_CALIBRATION_BACKUPS, backups);
+    },
+
+    get(serialNumber) {
+      if (!serialNumber) return null;
+      const all = this.getAll();
+      return all[serialNumber] || null;
+    },
+
+    set(serialNumber, backup) {
+      if (!serialNumber) return;
+      const all = this.getAll();
+      all[serialNumber] = backup;
+      this.setAll(all);
+    },
+
+    clearAll() {
+      Storage.removeItem(Storage.STORAGE_KEYS.ORIGINAL_CALIBRATION_BACKUPS);
     },
   },
 
