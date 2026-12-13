@@ -447,8 +447,9 @@
                     <span class="badge bg-secondary" id="backupTabOriginalBadge"></span>
                   </div>
                   <div class="card-body">
-                    <p class="small text-muted mb-2 ds-i18n">Save a copy of your controller's original calibration or current in-memory state as a .json file on your computer.</p>
-                    <div class="small text-muted mb-3" id="backupTabOriginalMeta"></div>
+                    <p class="small text-muted mb-2 ds-i18n">Save a .json copy on your computer so you never lose your calibration even if browser storage (localStorage) is cleared.</p>
+                    <div class="small text-muted mb-1" id="backupTabOriginalMeta"></div>
+                    <div class="small font-monospace mb-3" id="backupTabOriginalValues"></div>
                     <div class="d-flex flex-wrap gap-2">
                       <button type="button" class="btn btn-primary btn-sm" id="backupTabDownloadOriginalBtn">
                         <i class="fas fa-download me-1"></i><span class="ds-i18n">Download original backup (.json)</span>
@@ -456,13 +457,17 @@
                       <button type="button" class="btn btn-outline-primary btn-sm" id="backupTabDownloadCurrentBtn">
                         <i class="fas fa-file-export me-1"></i><span class="ds-i18n">Download current state (.json)</span>
                       </button>
+                      <button type="button" class="btn btn-outline-warning btn-sm" id="backupTabRestoreOriginalBtn" disabled>
+                        <i class="fas fa-rotate-left me-1"></i><span class="ds-i18n">Restore original</span>
+                      </button>
                     </div>
                   </div>
                 </div>
 
                 <div class="card">
-                  <div class="card-header">
-                    <i class="fas fa-rotate-left me-2"></i><span class="ds-i18n">Session initial state</span>
+                  <div class="card-header d-flex justify-content-between align-items-center">
+                    <span><i class="fas fa-rotate-left me-2"></i><span class="ds-i18n">Session initial state</span></span>
+                    <span class="badge bg-secondary" id="backupTabSessionBadge"></span>
                   </div>
                   <div class="card-body">
                     <p class="small text-muted mb-2 ds-i18n">Revert temporary adjustments made during this connection back to the values read when the controller was connected.</p>
@@ -476,7 +481,7 @@
               </div>
 
               <div class="col-lg-6">
-                <div class="card">
+                <div class="card h-100">
                   <div class="card-header">
                     <i class="fas fa-file-import me-2"></i><span class="ds-i18n">Restore from Backup File (.json)</span>
                   </div>
@@ -497,12 +502,15 @@
                       <button type="button" class="btn btn-outline-warning btn-sm" id="backupTabSelectFileBtn" disabled>
                         <i class="fas fa-folder-open me-1"></i><span class="ds-i18n">Select backup file (.json)</span>
                       </button>
+                      <button type="button" class="btn btn-warning btn-sm" id="backupTabApplyBtn" disabled>
+                        <i class="fas fa-upload me-1"></i><span class="ds-i18n">Apply to controller memory</span>
+                      </button>
                       <input type="file" id="backupTabFileInput" accept=".json,application/json" class="d-none">
                     </div>
 
                     <div id="backupTabFileError" class="alert alert-danger small d-none mb-3" role="alert"></div>
 
-                    <div id="backupTabFilePreview" class="card mb-3 d-none">
+                    <div id="backupTabFilePreview" class="card mb-0 d-none">
                       <div class="card-header d-flex justify-content-between align-items-center py-2">
                         <span class="small fw-semibold text-truncate" id="backupTabPreviewFilename"></span>
                         <span class="badge bg-success ds-i18n">Checksum OK</span>
@@ -513,10 +521,21 @@
                         <div class="small font-monospace" id="backupTabPreviewValues"></div>
                       </div>
                     </div>
+                  </div>
+                </div>
+              </div>
 
-                    <button type="button" class="btn btn-warning btn-sm" id="backupTabApplyBtn" disabled>
-                      <i class="fas fa-upload me-1"></i><span class="ds-i18n">Apply to controller memory</span>
+              <div class="col-12">
+                <div class="card">
+                  <div class="card-header d-flex justify-content-between align-items-center">
+                    <span><i class="fas fa-history me-2"></i><span class="ds-i18n">Browser history (localStorage)</span></span>
+                    <button type="button" class="btn btn-outline-danger btn-sm d-none" id="backupTabClearHistoryBtn">
+                      <i class="fas fa-trash me-1"></i><span class="ds-i18n">Clear All</span>
                     </button>
+                  </div>
+                  <div class="card-body">
+                    <p class="small text-muted mb-2 ds-i18n">Browser storage can be cleared. Download a .json copy to keep backups safely on your computer.</p>
+                    <div id="backupTabHistoryList"></div>
                   </div>
                 </div>
               </div>

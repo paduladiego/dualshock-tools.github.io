@@ -15,8 +15,7 @@ import {
   isQuickTestVisible,
   quicktest_handle_controller_input
 } from './modals/quick-test-modal.js';
-import { show_calibration_history_modal } from './modals/calibration-history-modal.js';
-import { init_backup_tab, show_backup_tab, refresh_backup_tab, hide_backup_tab } from './backup-tab.js';
+import { init_backup_tab, show_backup_tab, refresh_backup_tab, hide_backup_tab, open_backup_tab } from './backup-tab.js';
 import { load_stats, hide_stats } from './stats-tab.js';
 import { init_live_info, start_live_info, stop_live_info } from './live-info.js';
 import { FinetuneHistory } from './finetune-history.js';
@@ -1364,7 +1363,7 @@ async function handleDownloadOriginalBackup() {
     model,
     serialNumber,
     color,
-    timestamp: capturedAt,
+    timestamp: Date.now(),
     kind: 'original',
   });
 
@@ -1604,44 +1603,9 @@ window.ds5_finetune = () => ds5_finetune(
   (success) => success && switchToRangeMode()
 );
 
-window.openCalibrationHistoryModal = async () => {
-  let currentFinetuneData = null;
-  const metadata = controller?.getControllerMetadata?.() || {};
-  let controllerSerialNumber = metadata.serialNumber || null;
-
-  try {
-    if (controller && typeof controller.getInMemoryModuleData === 'function') {
-      currentFinetuneData = await controller.getInMemoryModuleData();
-    }
-    if (!controllerSerialNumber && controller?.currentController?.getSerialNumber) {
-      const rawSerial = await controller.currentController.getSerialNumber();
-      controllerSerialNumber = rawSerial && rawSerial !== l("error") ? rawSerial : null;
-    }
-  } catch (error) {
-    console.warn('Could not retrieve current finetune data or serial number:', error);
-  }
-
+window.openCalibrationHistoryModal = () => {
   la("calibration_history_modal_open");
-  await show_calibration_history_modal(
-    controller,
-    currentFinetuneData,
-    controllerSerialNumber,
-    (success, message) => {
-      if (success) {
-        resetStickDiagrams();
-      }
-      if (!message) return;
-      success ? infoAlert(message, 6_000) : errorAlert(message);
-    },
-    {
-      metadata,
-      sessionRestorePoint: controller?.getSessionRestorePoint?.() || null,
-      onBackupDownloaded: () => {
-        updateBackupReminderBanner(controllerSerialNumber);
-        refresh_backup_tab();
-      },
-    }
-  );
+  open_backup_tab();
 };
 
 window.flash_all_changes = flash_all_changes;

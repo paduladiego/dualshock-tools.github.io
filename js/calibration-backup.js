@@ -123,6 +123,25 @@ function sanitizeFilenameSlug(value) {
 }
 
 /**
+ * Formata uma data no fuso local do usuário como AAAAMMDDHHmmss.
+ * @param {number} [timestamp] - Timestamp em milissegundos
+ * @returns {string} Data e hora locais no formato AAAAMMDDHHmmss
+ */
+export function formatLocalTimestamp(timestamp = Date.now()) {
+  const parsed = new Date(timestamp);
+  const date = Number.isNaN(parsed.getTime()) ? new Date() : parsed;
+  const pad = (value) => String(value).padStart(2, '0');
+  return [
+    date.getFullYear(),
+    pad(date.getMonth() + 1),
+    pad(date.getDate()),
+    pad(date.getHours()),
+    pad(date.getMinutes()),
+    pad(date.getSeconds()),
+  ].join('');
+}
+
+/**
  * Gera um nome de arquivo seguro e legível para o backup JSON.
  * @param {Object} params - Informações do controle, cor e data
  * @returns {string} Nome do arquivo com extensão .json
@@ -139,12 +158,12 @@ export function buildBackupFilename({
   const safeKind = String(kind || 'backup').replace(/[^A-Za-z0-9_-]/g, '_');
   const safeColor = sanitizeFilenameSlug(color);
   const hasKnownColor = Boolean(safeColor) && !['unknown', 'desconhecido'].includes(safeColor.toLowerCase());
-  const datePart = new Date(timestamp).toISOString().slice(0, 10).replace(/-/g, '');
+  const dateTimePart = formatLocalTimestamp(timestamp);
   const parts = [safeModel];
   if (hasKnownColor) {
     parts.push(safeColor);
   }
-  parts.push(safeKind, 'backup', safeSerial, datePart);
+  parts.push(safeKind, 'backup', safeSerial, dateTimePart);
   return `${parts.join('-')}.json`;
 }
 

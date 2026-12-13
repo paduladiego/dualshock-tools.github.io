@@ -526,5 +526,11 @@
     "Backup / Restore": "Backup / Restauração",
     "Revert temporary adjustments made during this connection back to the values read when the controller was connected.": "Reverte ajustes temporários feitos nesta conexão para os valores lidos quando o controle foi conectado.",
     "No session restore point captured yet.": "Nenhum ponto de restauração de sessão capturado ainda.",
+    "Save a .json copy on your computer so you never lose your calibration even if browser storage (localStorage) is cleared.": "Salve uma cópia .json no seu computador para nunca perder sua calibração mesmo que o armazenamento do navegador (localStorage) seja limpo.",
+    "Restore original": "Restaurar original",
+    "No pending changes": "Sem alterações pendentes",
+    "Unsaved changes": "Alterações não salvas",
+    "Browser history (localStorage)": "Histórico do navegador (localStorage)",
+    "Browser storage can be cleared. Download a .json copy to keep backups safely on your computer.": "O armazenamento do navegador pode ser limpo. Baixe uma cópia .json para manter seus backups seguros no computador.",
     "": ""
 }
