@@ -489,19 +489,11 @@ export class CalibrationHistoryModal {
           INVALID_SCHEMA: l('Invalid backup file structure.'),
           UNSUPPORTED_VERSION: l('Unsupported backup schema version.'),
           MODEL_MISMATCH: l('This backup file is for a different controller model and cannot be applied.'),
+          SERIAL_MISMATCH: l('This backup file belongs to a different controller serial number and cannot be applied.'),
           INVALID_VALUES: l('Backup calibration values are invalid or out of range for this controller.'),
           CHECKSUM_MISMATCH: l('Backup integrity check failed. The file may be corrupted or modified.'),
         };
         throw new Error(messageMap[validation.errorCode] || validation.message);
-      }
-
-      if (validation.warnings.serialMismatch) {
-        const proceed = confirm(
-          `${l('This backup belongs to a different controller serial number')} (${validation.warnings.backupSerial} ≠ ${ctx.serialNumber}). ${l('Apply it to controller memory anyway?')}`
-        );
-        if (!proceed) {
-          return;
-        }
       }
 
       await this._applyCalibration(validation.values);
@@ -512,7 +504,6 @@ export class CalibrationHistoryModal {
       );
       la('calibration_backup_imported', {
         model: ctx.model,
-        serialMismatch: validation.warnings.serialMismatch,
       });
     } finally {
       if (input) {

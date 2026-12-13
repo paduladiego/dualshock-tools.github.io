@@ -490,6 +490,7 @@
     "Invalid backup file structure.": "Estrutura do arquivo de backup inválida.",
     "Unsupported backup schema version.": "Versão de schema do backup não suportada.",
     "This backup file is for a different controller model and cannot be applied.": "Este arquivo de backup é de outro modelo de controle e não pode ser aplicado.",
+    "This backup file belongs to a different controller serial number and cannot be applied.": "Este arquivo de backup pertence a um controle com número de série diferente e não pode ser aplicado.",
     "Backup calibration values are invalid or out of range for this controller.": "Os valores de calibração do backup são inválidos ou estão fora da faixa deste controle.",
     "Backup integrity check failed. The file may be corrupted or modified.": "Falha na verificação de integridade do backup. O arquivo pode estar corrompido ou alterado.",
     "This backup belongs to a different controller serial number": "Este backup pertence a um número de série diferente",
@@ -522,5 +523,8 @@
     "Model": "Modelo",
     "Please confirm that you understand the risks before applying a backup file.": "Por favor, confirme que você entende os riscos antes de aplicar um arquivo de backup.",
     "No validated backup file selected.": "Nenhum arquivo de backup validado selecionado.",
+    "Backup / Restore": "Backup / Restauração",
+    "Revert temporary adjustments made during this connection back to the values read when the controller was connected.": "Reverte ajustes temporários feitos nesta conexão para os valores lidos quando o controle foi conectado.",
+    "No session restore point captured yet.": "Nenhum ponto de restauração de sessão capturado ainda.",
     "": ""
 }

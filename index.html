@@ -149,6 +149,11 @@
             <i class="fas fa-bug"></i>&nbsp;&nbsp;<span class="ds-i18n">Debug</span>
           </button>
         </li>
+        <li class="nav-item" role="presentation">
+          <button class="nav-link" id="backup-tab" data-bs-toggle="tab" data-bs-target="#backup-content" type="button" role="tab" aria-controls="backup-content" aria-selected="false" style="display: none;">
+            <i class="fas fa-shield-halved"></i>&nbsp;&nbsp;<span class="ds-i18n">Backup / Restore</span>
+          </button>
+        </li>
       </ul>
 
       <div class="tab-content" id="mainTabsContent">
@@ -241,17 +246,6 @@
                 <hr>
                 <button id="savechanges" type="button" class="btn btn-success ds-btn ds-i18n" onclick="flash_all_changes()">Save changes permanently</button>
                 <button id="restore-calibration-btn" type="button" class="btn btn-secondary ds-btn ds-i18n" onclick="openCalibrationHistoryModal()">Restore calibration</button>
-                <div id="backup-file-actions" class="d-none gap-2">
-                  <button id="btn-open-backup-modal" type="button" class="btn btn-outline-primary flex-fill ds-btn">
-                    <i class="fas fa-download me-1"></i><span class="ds-i18n">Backup (.json)</span>
-                  </button>
-                  <button id="btn-open-restore-file-modal" type="button" class="btn btn-outline-warning flex-fill ds-btn">
-                    <i class="fas fa-file-import me-1"></i><span class="ds-i18n">Restore from file</span>
-                  </button>
-                </div>
-                <button id="restore-session-btn" type="button" class="btn btn-outline-secondary ds-btn" style="display: none;" disabled>
-                  <i class="fas fa-rotate-left me-1"></i><span class="ds-i18n">Restore session initial state</span>
-                </button>
                 <button type="button" class="btn btn-danger ds-btn ds-i18n" onclick="reboot_controller()" id="resetBtn">Reboot controller</button>
 
                 <div class="card" >
@@ -436,6 +430,93 @@
                       <button type="button" class="btn btn-primary ds-btn ds-i18n" onclick="nvsunlock()">NVS unlock</button>
                       <button type="button" class="btn btn-primary ds-btn ds-i18n" onclick="nvslock()">NVS lock</button>
                     </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="tab-pane" id="backup-content" role="tabpanel" aria-labelledby="backup-tab">
+          <div class="container-fluid py-4">
+            <div class="row g-3">
+              <div class="col-lg-6">
+                <div class="card mb-3">
+                  <div class="card-header d-flex justify-content-between align-items-center">
+                    <span><i class="fas fa-download me-2"></i><span class="ds-i18n">Export Calibration Backup (.json)</span></span>
+                    <span class="badge bg-secondary" id="backupTabOriginalBadge"></span>
+                  </div>
+                  <div class="card-body">
+                    <p class="small text-muted mb-2 ds-i18n">Save a copy of your controller's original calibration or current in-memory state as a .json file on your computer.</p>
+                    <div class="small text-muted mb-3" id="backupTabOriginalMeta"></div>
+                    <div class="d-flex flex-wrap gap-2">
+                      <button type="button" class="btn btn-primary btn-sm" id="backupTabDownloadOriginalBtn">
+                        <i class="fas fa-download me-1"></i><span class="ds-i18n">Download original backup (.json)</span>
+                      </button>
+                      <button type="button" class="btn btn-outline-primary btn-sm" id="backupTabDownloadCurrentBtn">
+                        <i class="fas fa-file-export me-1"></i><span class="ds-i18n">Download current state (.json)</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="card">
+                  <div class="card-header">
+                    <i class="fas fa-rotate-left me-2"></i><span class="ds-i18n">Session initial state</span>
+                  </div>
+                  <div class="card-body">
+                    <p class="small text-muted mb-2 ds-i18n">Revert temporary adjustments made during this connection back to the values read when the controller was connected.</p>
+                    <div class="small text-muted mb-1" id="backupTabSessionMeta"></div>
+                    <div class="small font-monospace mb-3" id="backupTabSessionValues"></div>
+                    <button id="restore-session-btn" type="button" class="btn btn-outline-secondary btn-sm" disabled>
+                      <i class="fas fa-rotate-left me-1"></i><span class="ds-i18n">Restore session initial state</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="col-lg-6">
+                <div class="card">
+                  <div class="card-header">
+                    <i class="fas fa-file-import me-2"></i><span class="ds-i18n">Restore from Backup File (.json)</span>
+                  </div>
+                  <div class="card-body">
+                    <div class="alert alert-warning border-warning mb-3" role="alert">
+                      <div class="fw-bold mb-1">
+                        <i class="fas fa-triangle-exclamation me-1"></i><span class="ds-i18n">Use at your own risk</span>
+                      </div>
+                      <div class="small ds-i18n">Importing a modified, corrupted, or mismatched backup file may leave your analog sticks miscalibrated. Restored values are loaded into controller memory first so you can test them safely before clicking "Save changes permanently".</div>
+                    </div>
+
+                    <div class="form-check mb-3">
+                      <input class="form-check-input" type="checkbox" id="backupTabRiskAckCheckbox">
+                      <label class="form-check-label small ds-i18n" for="backupTabRiskAckCheckbox">I understand the risks and want to restore calibration data from a file at my own risk.</label>
+                    </div>
+
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+                      <button type="button" class="btn btn-outline-warning btn-sm" id="backupTabSelectFileBtn" disabled>
+                        <i class="fas fa-folder-open me-1"></i><span class="ds-i18n">Select backup file (.json)</span>
+                      </button>
+                      <input type="file" id="backupTabFileInput" accept=".json,application/json" class="d-none">
+                    </div>
+
+                    <div id="backupTabFileError" class="alert alert-danger small d-none mb-3" role="alert"></div>
+
+                    <div id="backupTabFilePreview" class="card mb-3 d-none">
+                      <div class="card-header d-flex justify-content-between align-items-center py-2">
+                        <span class="small fw-semibold text-truncate" id="backupTabPreviewFilename"></span>
+                        <span class="badge bg-success ds-i18n">Checksum OK</span>
+                      </div>
+                      <div class="card-body py-2 px-3">
+                        <div id="backupTabSerialWarning" class="alert alert-warning small py-1 px-2 mb-2 d-none" role="alert"></div>
+                        <dl class="row small mb-2" id="backupTabPreviewMeta"></dl>
+                        <div class="small font-monospace" id="backupTabPreviewValues"></div>
+                      </div>
+                    </div>
+
+                    <button type="button" class="btn btn-warning btn-sm" id="backupTabApplyBtn" disabled>
+                      <i class="fas fa-upload me-1"></i><span class="ds-i18n">Apply to controller memory</span>
+                    </button>
                   </div>
                 </div>
               </div>

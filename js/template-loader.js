@@ -84,11 +84,10 @@ export async function loadAllTemplates() {
   const donateModalHtml = await loadTemplate('donate-modal');
   const quickTestModalHtml = await loadTemplate('quick-test-modal');
   const calibrationHistoryModalHtml = await loadTemplate('calibration-history-modal');
-  const backupRestoreModalHtml = await loadTemplate('backup-restore-modal');
 
   // Create modals container
   const modalsContainer = document.createElement('div');
   modalsContainer.id = 'modals-container';
-  modalsContainer.innerHTML = faqModalHtml + popupModalHtml + finetuneModalHtml + calibCenterModalHtml + welcomeModalHtml + autoCalibCenterModalHtml + rangeModalHtml + edgeProgressModalHtml + edgeModalHtml + donateModalHtml + quickTestModalHtml + calibrationHistoryModalHtml + backupRestoreModalHtml;
+  modalsContainer.innerHTML = faqModalHtml + popupModalHtml + finetuneModalHtml + calibCenterModalHtml + welcomeModalHtml + autoCalibCenterModalHtml + rangeModalHtml + edgeProgressModalHtml + edgeModalHtml + donateModalHtml + quickTestModalHtml + calibrationHistoryModalHtml;
   document.body.appendChild(modalsContainer);
 }

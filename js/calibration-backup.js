@@ -263,14 +263,20 @@ export function parseAndValidateBackupJson(rawText, { expectedModel, expectedMax
   }
 
   const backupSerial = payload.controller?.serialNumber || null;
-  const serialMismatch = Boolean(expectedSerial && backupSerial && backupSerial !== expectedSerial);
+  if (expectedSerial && (!backupSerial || backupSerial !== expectedSerial)) {
+    return {
+      ok: false,
+      errorCode: 'SERIAL_MISMATCH',
+      message: `Backup serial number (${backupSerial || 'missing'}) does not match connected controller (${expectedSerial}).`,
+    };
+  }
 
   return {
     ok: true,
     values: [...payload.values],
     payload,
     warnings: {
-      serialMismatch,
+      serialMismatch: false,
       backupSerial,
     },
   };

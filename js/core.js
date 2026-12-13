@@ -16,7 +16,7 @@ import {
   quicktest_handle_controller_input
 } from './modals/quick-test-modal.js';
 import { show_calibration_history_modal } from './modals/calibration-history-modal.js';
-import { show_backup_restore_modal } from './modals/backup-restore-modal.js';
+import { init_backup_tab, show_backup_tab, refresh_backup_tab, hide_backup_tab } from './backup-tab.js';
 import { load_stats, hide_stats } from './stats-tab.js';
 import { init_live_info, start_live_info, stop_live_info } from './live-info.js';
 import { FinetuneHistory } from './finetune-history.js';
@@ -130,21 +130,24 @@ function gboot() {
       Storage.edgeModalDontShowAgain.set(this.checked);
     });
 
-    // Listeners do banner de backup original e botão de restauração de sessão
+    // Listeners do banner de backup original e inicialização da aba Backup / Restore
     document.getElementById('btn-download-original-backup')?.addEventListener('click', () => {
       handleDownloadOriginalBackup().catch(error => errorAlert(error?.message || String(error)));
     });
     document.getElementById('btn-dismiss-backup-banner')?.addEventListener('click', () => {
       hideBackupReminderBanner();
     });
-    document.getElementById('restore-session-btn')?.addEventListener('click', () => {
-      handleRestoreSessionPoint().catch(error => errorAlert(error?.message || String(error)));
-    });
-    document.getElementById('btn-open-backup-modal')?.addEventListener('click', () => {
-      openBackupRestoreModal('backup').catch(error => errorAlert(error?.message || String(error)));
-    });
-    document.getElementById('btn-open-restore-file-modal')?.addEventListener('click', () => {
-      openBackupRestoreModal('restore').catch(error => errorAlert(error?.message || String(error)));
+    init_backup_tab({
+      onApplied: (message) => {
+        resetStickDiagrams();
+        if (message) infoAlert(message, 6_000);
+      },
+      onBackupDownloaded: (serialNumber) => {
+        updateBackupReminderBanner(serialNumber);
+      },
+      onError: (message) => {
+        if (message) errorAlert(message);
+      },
     });
     // Delegação global para botões de cópia (permite valores com espaços e evita onclick inline)
     document.addEventListener('click', (event) => {
@@ -279,10 +282,6 @@ async function continue_connection({data, device}) {
       $("#quick-center-calib").toggle(!!showQuickCalib);
       $("#quick-center-calib-group").toggle(!!showQuickCalib);
       $("#restore-calibration-btn").toggle(!!showCalibrationHistory);
-      $("#backup-file-actions")
-        .toggleClass("d-none", !showCalibrationHistory)
-        .toggleClass("d-flex", !!showCalibrationHistory);
-      $("#restore-session-btn").toggle(!!showCalibrationHistory);
     }
 
     let controllerInstance = null;
@@ -473,8 +472,10 @@ async function continue_connection({data, device}) {
       } catch (e) {
         console.warn('Could not save finetune history or backup:', e);
       }
+      show_backup_tab(controller);
     } else {
       hideBackupReminderBanner();
+      hide_backup_tab();
     }
 
     // Shows the Stats tab if the controller provides usage statistics
@@ -492,6 +493,7 @@ async function continue_connection({data, device}) {
 async function disconnect() {
   la("disconnect");
   hide_stats();
+  hide_backup_tab();
   stop_live_info();
   if(!controller?.isConnected()) {
     controller = null;
@@ -507,8 +509,6 @@ async function disconnect() {
   controller = null; // Tear everything down
   close_all_modals();
   hideBackupReminderBanner();
-  $("#backup-file-actions").addClass("d-none").removeClass("d-flex");
-  $("#restore-session-btn").hide().prop("disabled", true);
   $("#offlinebar").show();
   $("#onlinebar").hide();
   $("#mainmenu").hide();
@@ -1287,6 +1287,7 @@ async function flash_all_changes() {
   edgeProgressModal?.hide();
 
   if (result?.success) {
+    refresh_backup_tab();
     if(result.isHtml) {
       show_popup(result.message, result.isHtml);
     } else {
@@ -1375,65 +1376,11 @@ async function handleDownloadOriginalBackup() {
     }
     FinetuneHistory.markOriginalDownloaded(serialNumber);
     updateBackupReminderBanner(serialNumber);
+    refresh_backup_tab();
   }
 
   successAlert(l("Original calibration backup downloaded successfully."), 3_000);
   la("original_backup_downloaded", { model });
-}
-
-/**
- * Restaura o ponto inicial capturado na sessão atual sem precisar reiniciar o controle.
- */
-async function handleRestoreSessionPoint() {
-  if (!controller?.isConnected() || !controller.hasSessionRestorePoint()) {
-    return;
-  }
-
-  const result = await controller.restoreSessionPoint();
-  resetStickDiagrams();
-
-  if (result.requiresFlash) {
-    infoAlert(l('Session initial state restored in controller memory! Click "Save changes permanently" to write it back to the controller.'), 7_000);
-  } else {
-    infoAlert(l('Session initial state restored in controller memory.'), 3_000);
-  }
-  la("session_restore_point_clicked");
-}
-
-/**
- * Abre o modal dedicado de Backup e Restauração por Arquivo (.json).
- * @param {'backup'|'restore'} initialFocus - Seção em destaque ao abrir
- */
-async function openBackupRestoreModal(initialFocus = 'backup') {
-  if (!controller?.isConnected()) return;
-
-  const metadata = controller.getControllerMetadata() || {};
-  let serialNumber = metadata.serialNumber || null;
-  if (!serialNumber && controller?.currentController?.getSerialNumber) {
-    try {
-      const rawSerial = await controller.currentController.getSerialNumber();
-      serialNumber = rawSerial && rawSerial !== l("error") ? rawSerial : null;
-    } catch (error) {
-      console.warn('Could not read serial number for backup modal:', error);
-    }
-  }
-
-  la("backup_restore_modal_open", { initialFocus });
-  await show_backup_restore_modal(
-    controller,
-    {
-      initialFocus,
-      metadata: { ...metadata, serialNumber },
-      onBackupDownloaded: () => updateBackupReminderBanner(serialNumber),
-    },
-    (success, message) => {
-      if (success) {
-        resetStickDiagrams();
-      }
-      if (!message) return;
-      success ? infoAlert(message, 6_000) : errorAlert(message);
-    }
-  );
 }
 
 async function reboot_controller() {
@@ -1689,7 +1636,10 @@ window.openCalibrationHistoryModal = async () => {
     {
       metadata,
       sessionRestorePoint: controller?.getSessionRestorePoint?.() || null,
-      onBackupDownloaded: () => updateBackupReminderBanner(controllerSerialNumber),
+      onBackupDownloaded: () => {
+        updateBackupReminderBanner(controllerSerialNumber);
+        refresh_backup_tab();
+      },
     }
   );
 };
